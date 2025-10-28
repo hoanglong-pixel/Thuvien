@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản lý Thư viện</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải icon (heroicons) -->
+    <script type="module" src="https://unpkg.com/ionicons@5.5.2/dist/ionicons/ionicons.esm.js"></script>
+    <script nomodule src="https://unpkg.com/ionicons@5.5.2/dist/ionicons/ionicons.js"></script>
+    <style>
+        /* Sử dụng font Inter */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Style cho thông báo tùy chỉnh */
+        #toast {
+            position: fixed;
+            bottom: -100px;
+            left: 50%;
+            transform: translateX(-50%);
+            transition: bottom 0.5s ease-in-out;
+            z-index: 50;
+        }
+        #toast.show {
+            bottom: 20px;
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+    <div class="container max-w-5xl mx-auto p-6 mt-10">
+        
+        <!-- Tiêu đề -->
+        <header class="mb-8 text-center">
+            <h1 class="text-4xl font-bold text-gray-800">📚 Trình Quản lý Thư viện</h1>
+            <p class="text-lg text-gray-600 mt-2">Thêm, tìm kiếm, và quản lý sách của bạn.</p>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+            
+            <!-- Cột 1: Thêm sách & Tìm kiếm -->
+            <div class="md:col-span-1 bg-white p-6 rounded-2xl shadow-lg h-fit">
+                <!-- Form thêm sách -->
+                <form id="add-book-form">
+                    <h2 class="text-2xl font-semibold mb-4 text-gray-700">Thêm sách mới</h2>
+                    <div class="mb-4">
+                        <label for="title" class="block text-sm font-medium text-gray-600 mb-1">Tiêu đề</label>
+                        <input type="text" id="title" placeholder="Ví dụ: Lão Hạc" class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                    </div>
+                    <div class="mb-4">
+                        <label for="author" class="block text-sm font-medium text-gray-600 mb-1">Tác giả</label>
+                        <input type="text" id="author" placeholder="Ví dụ: Nam Cao" class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                    </div>
+                    <div class="mb-4">
+                        <label for="isbn" class="block text-sm font-medium text-gray-600 mb-1">ISBN (Tùy chọn)</label>
+                        <input type="text" id="isbn" placeholder="Ví dụ: 978-604-970-200-0" class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <button type="submit" class="w-full bg-blue-600 text-white py-3 px-4 rounded-lg font-semibold hover:bg-blue-700 transition duration-300 shadow-md">
+                        Thêm vào thư viện
+                    </button>
+                </form>
+
+                <hr class="my-6 border-t border-gray-200">
+
+                <!-- Thanh tìm kiếm -->
+                <div>
+                    <label for="search" class="block text-sm font-medium text-gray-600 mb-1">Tìm kiếm sách</label>
+                    <div class="relative">
+                        <input type="text" id="search" placeholder="Tìm theo tiêu đề, tác giả..." class="w-full p-3 pl-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                            <ion-icon name="search-outline"></ion-icon>
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cột 2: Danh sách sách -->
+            <div class="md:col-span-2 bg-white p-6 rounded-2xl shadow-lg">
+                <h2 class="text-2xl font-semibold mb-4 text-gray-700">Danh sách Sách</h2>
+                <div id="book-list" class="space-y-4">
+                    <!-- Sách sẽ được thêm vào đây bằng JavaScript -->
+                    <p id="empty-message" class="text-gray-500 text-center py-4">Chưa có sách nào trong thư viện.</p>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Thông báo tùy chỉnh (Toast) -->
+    <div id="toast" class="px-6 py-3 rounded-lg shadow-xl text-white">
+        <span id="toast-message"></span>
+    </div>
+
+    <!-- Modal Xác nhận Xóa -->
+    <div id="delete-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-40 hidden">
+        <div class="bg-white p-6 rounded-lg shadow-xl max-w-sm w-full">
+            <h3 class="text-lg font-semibold mb-4">Xác nhận xóa</h3>
+            <p class="text-gray-600 mb-6">Bạn có chắc chắn muốn xóa cuốn sách này không? Hành động này không thể hoàn tác.</p>
+            <div class="flex justify-end space-x-3">
+                <button id="cancel-delete" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300">Hủy</button>
+                <button id="confirm-delete" class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700">Xóa</button>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const addBookForm = document.getElementById('add-book-form');
+            const bookList = document.getElementById('book-list');
+            const searchInput = document.getElementById('search');
+            const emptyMessage = document.getElementById('empty-message');
+            
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toast-message');
+
+            const deleteModal = document.getElementById('delete-modal');
+            const cancelDeleteBtn = document.getElementById('cancel-delete');
+            const confirmDeleteBtn = document.getElementById('confirm-delete');
+
+            let bookToDeleteId = null;
+
+            // Lấy sách từ Local Storage hoặc dùng mảng rỗng
+            let books = JSON.parse(localStorage.getItem('books')) || [];
+
+            // Hiển thị thông báo
+            function showToast(message, type = 'success') {
+                toastMessage.textContent = message;
+                if (type === 'success') {
+                    toast.className = 'px-6 py-3 rounded-lg shadow-xl text-white bg-green-500';
+                } else if (type === 'error') {
+                    toast.className = 'px-6 py-3 rounded-lg shadow-xl text-white bg-red-500';
+                }
+                toast.classList.add('show');
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                }, 3000);
+            }
+
+            // Mở modal xác nhận xóa
+            function openDeleteModal(id) {
+                bookToDeleteId = id;
+                deleteModal.classList.remove('hidden');
+            }
+
+            // Đóng modal xác nhận xóa
+            function closeDeleteModal() {
+                bookToDeleteId = null;
+                deleteModal.classList.add('hidden');
+            }
+
+            // Lưu sách vào Local Storage
+            function saveBooks() {
+                localStorage.setItem('books', JSON.stringify(books));
+            }
+
+            // Hiển thị sách
+            function renderBooks(filter = '') {
+                bookList.innerHTML = ''; // Xóa danh sách cũ
+                
+                const lowerCaseFilter = filter.toLowerCase();
+                
+                const filteredBooks = books.filter(book => 
+                    book.title.toLowerCase().includes(lowerCaseFilter) ||
+                    book.author.toLowerCase().includes(lowerCaseFilter) ||
+                    book.isbn.toLowerCase().includes(lowerCaseFilter)
+                );
+
+                if (filteredBooks.length === 0) {
+                    bookList.appendChild(emptyMessage);
+                    emptyMessage.style.display = 'block';
+                } else {
+                    emptyMessage.style.display = 'none';
+                    filteredBooks.forEach(book => {
+                        const bookElement = document.createElement('div');
+                        bookElement.className = `flex flex-col sm:flex-row justify-between sm:items-center p-4 border rounded-lg shadow-sm ${book.status === 'available' ? 'bg-white' : 'bg-gray-200 line-through'}`;
+                        
+                        bookElement.innerHTML = `
+                            <div class="flex-1 mb-3 sm:mb-0">
+                                <h3 class="text-lg font-semibold ${book.status === 'available' ? 'text-gray-800' : 'text-gray-500'}">${book.title}</h3>
+                                <p class="text-sm ${book.status === 'available' ? 'text-gray-600' : 'text-gray-400'}">Tác giả: ${book.author}</p>
+                                ${book.isbn ? `<p class="text-xs ${book.status === 'available' ? 'text-gray-500' : 'text-gray-400'}">ISBN: ${book.isbn}</p>` : ''}
+                            </div>
+                            <div class="flex space-x-2">
+                                <button data-id="${book.id}" class="toggle-status-btn px-3 py-2 rounded-lg text-sm font-medium ${book.status === 'available' ? 'bg-yellow-500 hover:bg-yellow-600' : 'bg-green-500 hover:bg-green-600'} text-white transition duration-200">
+                                    <ion-icon name="${book.status === 'available' ? 'book-outline' : 'return-up-back-outline'}" class="align-middle mr-1"></ion-icon>
+                                    ${book.status === 'available' ? 'Mượn' : 'Trả'}
+                                </button>
+                                <button data-id="${book.id}" class="delete-btn px-3 py-2 rounded-lg text-sm font-medium bg-red-500 hover:bg-red-600 text-white transition duration-200">
+                                    <ion-icon name="trash-outline" class="align-middle"></ion-icon>
+                                </button>
+                            </div>
+                        `;
+                        bookList.appendChild(bookElement);
+                    });
+                }
+
+                // Gán sự kiện cho các nút mới
+                attachEventListeners();
+            }
+
+            // Gán sự kiện cho các nút Mượn/Trả và Xóa
+            function attachEventListeners() {
+                // Nút Mượn/Trả
+                document.querySelectorAll('.toggle-status-btn').forEach(button => {
+                    button.addEventListener('click', (e) => {
+                        const id = e.target.closest('button').dataset.id;
+                        toggleBookStatus(id);
+                    });
+                });
+
+                // Nút Xóa
+                document.querySelectorAll('.delete-btn').forEach(button => {
+                    button.addEventListener('click', (e) => {
+                        const id = e.target.closest('button').dataset.id;
+                        openDeleteModal(id);
+                    });
+                });
+            }
+            
+            // Thêm sách
+            addBookForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                
+                const title = document.getElementById('title').value.trim();
+                const author = document.getElementById('author').value.trim();
+                const isbn = document.getElementById('isbn').value.trim();
+
+                if (title === '' || author === '') {
+                    showToast('Vui lòng nhập tiêu đề và tác giả!', 'error');
+                    return;
+                }
+
+                const newBook = {
+                    id: Date.now().toString(),
+                    title,
+                    author,
+                    isbn,
+                    status: 'available' // 'available' hoặc 'borrowed'
+                };
+
+                books.push(newBook);
+                saveBooks();
+                renderBooks(searchInput.value);
+                addBookForm.reset();
+                showToast('Đã thêm sách thành công!', 'success');
+            });
+
+            // Tìm kiếm
+            searchInput.addEventListener('input', (e) => {
+                renderBooks(e.target.value);
+            });
+
+            // Thay đổi trạng thái Mượn/Trả
+            function toggleBookStatus(id) {
+                const book = books.find(b => b.id === id);
+                if (book) {
+                    book.status = (book.status === 'available') ? 'borrowed' : 'available';
+                    saveBooks();
+                    renderBooks(searchInput.value);
+                    const action = book.status === 'borrowed' ? 'Mượn' : 'Trả';
+                    showToast(`Đã ${action} sách "${book.title}"!`, 'success');
+                }
+            }
+
+            // Xử lý modal
+            cancelDeleteBtn.addEventListener('click', closeDeleteModal);
+            confirmDeleteBtn.addEventListener('click', () => {
+                if (bookToDeleteId) {
+                    const book = books.find(b => b.id === bookToDeleteId);
+                    books = books.filter(b => b.id !== bookToDeleteId);
+                    saveBooks();
+                    renderBooks(searchInput.value);
+                    closeDeleteModal();
+                    showToast(`Đã xóa sách "${book.title}"!`, 'success');
+                }
+            });
+
+            // Hiển thị sách lần đầu khi tải trang
+            renderBooks();
+        });
+    </script>
+</body>
+</html>
+
